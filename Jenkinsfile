@@ -2,7 +2,7 @@ pipeline {
     agent any
     tools { jdk 'jdk-25'; maven 'maven-3' }
     environment {
-        APP_NAME = 'ifs18000-p6-pbo2026-springboot-cashflow'
+        APP_NAME = 'ifs25008-p6-pbo2026-springboot-cashflow'
     }
     stages {
         stage('Build & Test') {

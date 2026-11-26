@@ -11,9 +11,9 @@
     </parent>
 
     <groupId>org.delcom</groupId>
-    <artifactId>ifs18000-p6-pbo2026-springboot-cashflow</artifactId>
+    <artifactId>ifs25008-p6-pbo2026-springboot-cashflow</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>ifs18000-p6-pbo2026-springboot-cashflow</name>
+    <name>ifs25008-p6-pbo2026-springboot-cashflow</name>
     <description>Cashflow - Spring Boot + Vaadin + JDBC PostgreSQL + AI</description>
 
     <properties>

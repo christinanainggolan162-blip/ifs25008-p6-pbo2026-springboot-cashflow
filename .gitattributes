@@ -1,0 +1,5 @@
+# Skrip wrapper harus punya line ending yang benar agar bisa dijalankan di Windows & Linux/macOS.
+/mvnw            text eol=lf
+/mvnw.cmd        text eol=crlf
+*.ps1            text eol=crlf
+*.sh             text eol=lf
