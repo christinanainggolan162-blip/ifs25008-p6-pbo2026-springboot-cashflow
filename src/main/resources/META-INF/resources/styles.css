@@ -1,0 +1,99 @@
+/* ===== Cashflow: gaya kustom di atas Lumo ===== */
+:root {
+  --cf-primary: #2563EB;
+  --cf-income: #16A34A;
+  --cf-expense: #DC2626;
+  --cf-footer-bg: #F3F4F6;
+}
+
+html, body { background: var(--lumo-base-color); }
+.muted { color: var(--lumo-secondary-text-color); margin: 0; font-size: var(--lumo-font-size-s); }
+
+/* ---- Hover pointer: tombol, menu, tab, drawer toggle, upload, link, header grid ---- */
+vaadin-button,
+vaadin-menu-bar-button,
+vaadin-menu-bar-item,
+vaadin-context-menu-item,
+vaadin-tab,
+vaadin-tabs::part(tabs),
+vaadin-drawer-toggle,
+vaadin-upload-file::part(remove-button),
+vaadin-upload [slot="add-button"],
+vaadin-side-nav-item::part(link),
+vaadin-grid-sorter,
+vaadin-select::part(toggle-button),
+a, router-link, .cf-thumb {
+  cursor: pointer;
+}
+vaadin-button[disabled],
+vaadin-menu-bar-button[disabled],
+vaadin-menu-bar-item[disabled],
+vaadin-context-menu-item[disabled],
+vaadin-tab[disabled],
+vaadin-upload [slot="add-button"][disabled] {
+  cursor: not-allowed;
+}
+
+/* ---- Indikator loading global (glowing bar di atas layar) ---- */
+.v-loading-indicator {
+  position: fixed; z-index: 2147483647; top: 0; left: 0; right: auto;
+  width: 0; height: 4px; opacity: 1; pointer-events: none;
+  background: linear-gradient(90deg, #60A5FA, var(--cf-primary), #1D4ED8);
+  box-shadow: 0 0 10px 1px rgba(37, 99, 235, .7), 0 0 4px rgba(37, 99, 235, .9);
+  transition: none;
+}
+.v-loading-indicator[style*="display: none"] { display: none; }
+.v-loading-indicator.first  { width: 40%; transition: width 1s ease-out; }
+.v-loading-indicator.second { width: 75%; transition: width 4s ease-out; }
+.v-loading-indicator.third  { width: 92%; transition: width 8s ease-out; animation: cf-glow 1s ease-in-out infinite alternate; }
+@keyframes cf-glow { from { opacity: .65; } to { opacity: 1; } }
+
+/* ---- Layout aplikasi ---- */
+.app-brand { font-size: var(--lumo-font-size-l); margin: 0; padding: var(--lumo-space-m); color: var(--cf-primary); }
+.app-username { font-weight: 500; }
+.app-spacer { flex: 1; }
+
+/* ---- Login / register ---- */
+.login-wrapper { background: linear-gradient(135deg, #EFF6FF, #DBEAFE); }
+.auth-card { width: min(420px, 92vw); display: flex; flex-direction: column; gap: var(--lumo-space-s); }
+.form-card { width: min(560px, 100%); display: flex; flex-direction: column; gap: var(--lumo-space-s); }
+.auth-card h2 { margin: 0; color: var(--cf-primary); }
+
+/* ---- Kartu ---- */
+.page-card {
+  background: var(--lumo-base-color); border: 1px solid var(--lumo-contrast-10pct);
+  border-radius: var(--lumo-border-radius-l); box-shadow: var(--lumo-box-shadow-xs);
+  padding: var(--lumo-space-l); box-sizing: border-box;
+}
+.page-card-title { margin: 0 0 var(--lumo-space-s) 0; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--lumo-space-m); width: 100%; }
+.summary-card {
+  display: flex; flex-direction: column; gap: 4px; padding: var(--lumo-space-m);
+  background: var(--lumo-base-color); border: 1px solid var(--lumo-contrast-10pct);
+  border-left: 4px solid var(--cf-primary); border-radius: var(--lumo-border-radius-m);
+}
+.summary-label { color: var(--lumo-secondary-text-color); font-size: var(--lumo-font-size-s); }
+.summary-value { font-size: var(--lumo-font-size-xl); font-weight: 700; }
+.amount-income { color: var(--cf-income); font-weight: 600; }
+.amount-expense { color: var(--cf-expense); font-weight: 600; }
+.cf-grid { flex: 1 1 auto; }
+.cf-thumb { border-radius: 4px; max-width: 64px; object-fit: cover; }
+
+/* ---- Dialog modal: header primer #2563EB, footer abu-abu #F3F4F6, tombol rata kanan ---- */
+.cf-dialog::part(header),
+vaadin-dialog-overlay.cf-dialog::part(header) {
+  background: var(--cf-primary); color: #fff;
+}
+.cf-dialog::part(title) { color: #fff; }
+.cf-dialog::part(footer),
+vaadin-dialog-overlay.cf-dialog::part(footer) {
+  background: var(--cf-footer-bg); border-top: 1px solid var(--lumo-contrast-10pct);
+  justify-content: flex-end;
+}
+.cf-dialog-header { display: flex; align-items: center; gap: var(--lumo-space-s); width: 100%; background: var(--cf-primary); color: #fff; }
+.cf-dialog-title { font-size: var(--lumo-font-size-l); font-weight: 600; color: #fff; }
+.cf-dialog-badge {
+  background: rgba(255, 255, 255, .22); color: #fff; border-radius: 999px;
+  padding: 2px 10px; font-size: var(--lumo-font-size-xs); font-weight: 600;
+}
+.cf-dialog-footer { display: flex; justify-content: flex-end; gap: var(--lumo-space-s); width: 100%; background: var(--cf-footer-bg); }
