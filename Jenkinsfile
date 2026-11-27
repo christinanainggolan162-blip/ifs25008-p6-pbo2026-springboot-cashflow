@@ -106,7 +106,18 @@ pipeline {
                     echo "=== Trivy Version ==="
                     trivy --version
 
-                    echo "=== Trivy Scan ==="
+                    echo "=== Trivy Findings (tabel, hanya untuk dibaca di console) ==="
+
+                    trivy fs \
+                        --cache-dir .trivy-cache \
+                        --skip-dirs .m2,target,.trivy-cache \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --format table \
+                        --exit-code 0 \
+                        .
+
+                    echo "=== Trivy Scan (SARIF, gagal bila ada HIGH/CRITICAL) ==="
 
                     trivy fs \
                         --cache-dir .trivy-cache \
