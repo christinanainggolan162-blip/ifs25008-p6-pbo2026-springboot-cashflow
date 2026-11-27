@@ -15,26 +15,20 @@ pipeline {
         // CHECKOUT
         // ============================================================
         stage('Checkout') {
-            agent {
-                docker {
-                    image 'oven/bun:alpine'
-                    reuseNode true
-                }
-            }
-
             steps {
                 checkout scm
             }
         }
 
         // ============================================================
-        // INSTALL DEPENDENCIES
+        // INSTALL DEPENDENCIES (Maven: unduh dependency ke cache workspace)
         // ============================================================
         stage('Install Dependencies') {
             agent {
                 docker {
-                    image 'oven/bun:alpine'
+                    image 'maven:3.9-eclipse-temurin-25'
                     reuseNode true
+                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
                 }
             }
 
@@ -44,7 +38,7 @@ pipeline {
 
                     echo "=== Installing Dependencies ==="
 
-                    bun install
+                    mvn -B -q -Dmaven.repo.local="$WORKSPACE/.m2/repository" dependency:go-offline
 
                     echo "=== Dependencies Installed ==="
                 '''
@@ -52,13 +46,14 @@ pipeline {
         }
 
         // ============================================================
-        // TEST
+        // TEST (unit test + Jacoco)
         // ============================================================
         stage('Test') {
             agent {
                 docker {
-                    image 'node:24-alpine'
+                    image 'maven:3.9-eclipse-temurin-25'
                     reuseNode true
+                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
                 }
             }
 
@@ -68,10 +63,16 @@ pipeline {
 
                     echo "=== Running Tests with Coverage ==="
 
-                    npx vitest run --coverage
+                    mvn -B -Dmaven.repo.local="$WORKSPACE/.m2/repository" clean verify
 
                     echo "=== Tests Passed ==="
                 '''
+            }
+
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
+                }
             }
         }
 
@@ -109,6 +110,7 @@ pipeline {
 
                     trivy fs \
                         --cache-dir .trivy-cache \
+                        --skip-dirs .m2,target,.trivy-cache \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --format sarif \
@@ -185,9 +187,9 @@ pipeline {
         stage('Package Application') {
             agent {
                 docker {
-                    image 'node:24-alpine'
+                    image 'maven:3.9-eclipse-temurin-25'
                     reuseNode true
-                    args '-u root'
+                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
                 }
             }
 
@@ -196,30 +198,17 @@ pipeline {
                     set -e
 
                     echo "======================================"
-                    echo "       CREATING APPLICATION PACKAGE"
+                    echo "       BUILDING PRODUCTION JAR"
                     echo "======================================"
 
-                    apk add --no-cache zip unzip
+                    mvn -B -DskipTests -Dmaven.repo.local="$WORKSPACE/.m2/repository" clean package -Pproduction
 
-                    rm -f latest-app.zip
+                    rm -rf dist
+                    mkdir -p dist
+                    cp target/*.jar dist/app.jar
 
-                    zip -r latest-app.zip . \
-                        -x "node_modules/*" \
-                        -x ".git/*" \
-                        -x ".env" \
-                        -x ".env.*" \
-                        -x "coverage/*" \
-                        -x ".trivy-cache/*" \
-                        -x "latest-app.zip" \
-                        -x "trivy-results.sarif"
-
-                    echo "=== Application Package Created ==="
-
-                    ls -lh latest-app.zip
-
-                    echo "=== Package Content ==="
-
-                    unzip -l latest-app.zip
+                    echo "=== JAR Created ==="
+                    ls -lh dist/app.jar
                 '''
             }
         }
@@ -230,6 +219,21 @@ pipeline {
         stage('Publish Application') {
 
             steps {
+
+                // ========================================================
+                // 0. BUAT latest-app.zip (source + dist/app.jar)
+                // ========================================================
+
+                sh 'rm -f latest-app.zip'
+
+                zip(
+                    zipFile: 'latest-app.zip',
+                    dir: '.',
+                    glob: '',
+                    exclude: '.git/**,.m2/**,target/**,node_modules/**,coverage/**,.trivy-cache/**,uploads/**,.env,.env.*,latest-app.zip,trivy-results.sarif'
+                )
+
+                sh 'ls -lh latest-app.zip'
 
                 // ========================================================
                 // 1. ARCHIVE ARTIFACT KE JENKINS
@@ -305,7 +309,7 @@ pipeline {
         }
 
         // ============================================================
-        // DEPLOY APPLICATION
+        // DEPLOY APPLICATION  (tidak diubah dari template modul)
         // ============================================================
         stage('Deploy Application') {
             agent {
@@ -491,7 +495,7 @@ pipeline {
             echo "=========================================="
             echo "Result: ${currentBuild.currentResult}"
             echo "📦 Artifact: ${env.ARTIFACT_URL ?: '(not published)'}"
-            echo "🚀 Website berhasil dideploy."
+            echo "🚀 Aplikasi berhasil dideploy."
         }
 
         failure {
