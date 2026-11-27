@@ -9,66 +9,71 @@ pipeline {
         skipStagesAfterUnstable()
     }
 
+    environment {
+        // Repo Maven disimpan DI DALAM workspace agar:
+        //  1) tidak diunduh ulang tiap build (hindari 429 dari Maven Central)
+        //  2) bisa dipakai juga oleh Trivy (lihat stage Trivy)
+        MAVEN_OPTS = '-Dmaven.repo.local=.m2/repository -Dmaven.wagon.http.retryHandler.count=5'
+    }
+
     stages {
 
         // ============================================================
         // CHECKOUT
         // ============================================================
         stage('Checkout') {
+            agent {
+                docker {
+                    image 'maven:3-eclipse-temurin-25'
+                    reuseNode true
+                }
+            }
             steps {
                 checkout scm
             }
         }
 
         // ============================================================
-        // INSTALL DEPENDENCIES (Maven: unduh dependency ke cache workspace)
+        // INSTALL DEPENDENCIES
         // ============================================================
         stage('Install Dependencies') {
             agent {
                 docker {
-                    image 'maven:3.9-eclipse-temurin-25'
+                    image 'maven:3-eclipse-temurin-25'
                     reuseNode true
-                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
+                    args '-e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2'
                 }
             }
-
             steps {
                 sh '''
                     set -e
-
                     echo "=== Installing Dependencies ==="
-
-                    mvn -B -q -Dmaven.repo.local="$WORKSPACE/.m2/repository" dependency:go-offline
-
+                    mvn -B $MAVEN_OPTS dependency:resolve dependency:resolve-plugins
                     echo "=== Dependencies Installed ==="
                 '''
             }
         }
 
         // ============================================================
-        // TEST (unit test + Jacoco)
+        // TEST (JUnit + Jacoco)
         // ============================================================
         stage('Test') {
             agent {
                 docker {
-                    image 'maven:3.9-eclipse-temurin-25'
+                    image 'maven:3-eclipse-temurin-25'
                     reuseNode true
-                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
+                    args '-e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2'
                 }
             }
-
             steps {
                 sh '''
                     set -e
-
                     echo "=== Running Tests with Coverage ==="
-
-                    mvn -B -Dmaven.repo.local="$WORKSPACE/.m2/repository" clean verify
-
+                    mvn -B $MAVEN_OPTS clean verify
+                    test -f target/site/jacoco/jacoco.xml
                     echo "=== Tests Passed ==="
                 '''
             }
-
             post {
                 always {
                     junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
@@ -84,7 +89,6 @@ pipeline {
                 docker {
                     image 'aquasec/trivy:0.74.0'
                     reuseNode true
-
                     args '''
                         --entrypoint=""
                         -e HOME=/tmp
@@ -92,11 +96,9 @@ pipeline {
                     '''
                 }
             }
-
             steps {
                 sh '''
                     set -e
-
                     mkdir -p .trivy-cache || true
 
                     echo "======================================"
@@ -106,22 +108,22 @@ pipeline {
                     echo "=== Trivy Version ==="
                     trivy --version
 
-                    echo "=== Trivy Findings (tabel, hanya untuk dibaca di console) ==="
+                    # Trivy membaca pom.xml lalu mencari parent/BOM pom di ~/.m2 dulu.
+                    # Kalau tidak ada, ia mengunduh dari Maven Central -> kena 429.
+                    # Solusi: salin repo Maven hasil stage "Install Dependencies".
+                    echo "=== Prepare local Maven repository for Trivy ==="
+                    mkdir -p "$HOME/.m2"
+                    if [ -d .m2/repository ]; then
+                        cp -r .m2/repository "$HOME/.m2/"
+                    else
+                        echo "WARNING: .m2/repository tidak ditemukan"
+                    fi
 
+                    echo "=== Trivy Scan ==="
                     trivy fs \
                         --cache-dir .trivy-cache \
-                        --skip-dirs .m2,target,.trivy-cache \
-                        --scanners vuln \
-                        --severity HIGH,CRITICAL \
-                        --format table \
-                        --exit-code 0 \
-                        .
-
-                    echo "=== Trivy Scan (SARIF, gagal bila ada HIGH/CRITICAL) ==="
-
-                    trivy fs \
-                        --cache-dir .trivy-cache \
-                        --skip-dirs .m2,target,.trivy-cache \
+                        --skip-version-check \
+                        --skip-dirs .m2,target,.trivy-cache,.scannerwork,node_modules \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --format sarif \
@@ -133,7 +135,6 @@ pipeline {
                     ls -lh trivy-results.sarif
                 '''
             }
-
             post {
                 always {
                     // failOnError must be false: otherwise Warnings NG can mark the
@@ -165,16 +166,12 @@ pipeline {
                     args '--network cicd-network'
                 }
             }
-
             steps {
                 withSonarQubeEnv('SonarQube') {
                     sh '''
                         set -e
-
                         echo "=== SonarQube Analysis ==="
-
                         sonar-scanner
-
                         echo "=== SonarQube Analysis Completed ==="
                     '''
                 }
@@ -186,7 +183,7 @@ pipeline {
         // ============================================================
         stage('Quality Gate') {
             steps {
-                timeout(time: 30, unit: 'MINUTES') {
+                timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
             }
@@ -198,28 +195,40 @@ pipeline {
         stage('Package Application') {
             agent {
                 docker {
-                    image 'maven:3.9-eclipse-temurin-25'
+                    image 'node:24-alpine'
                     reuseNode true
-                    args '-e HOME=/tmp -e MAVEN_OPTS=-Duser.home=/tmp'
+                    args '-u root'
                 }
             }
-
             steps {
                 sh '''
                     set -e
-
                     echo "======================================"
-                    echo "       BUILDING PRODUCTION JAR"
+                    echo "       CREATING APPLICATION PACKAGE"
                     echo "======================================"
 
-                    mvn -B -DskipTests -Dmaven.repo.local="$WORKSPACE/.m2/repository" clean package -Pproduction
+                    apk add --no-cache zip unzip
 
-                    rm -rf dist
-                    mkdir -p dist
-                    cp target/*.jar dist/app.jar
+                    rm -f latest-app.zip
 
-                    echo "=== JAR Created ==="
-                    ls -lh dist/app.jar
+                    zip -r latest-app.zip . \
+                        -x ".git/*" \
+                        -x ".m2/*" \
+                        -x "target/*" \
+                        -x "node_modules/*" \
+                        -x ".env" \
+                        -x ".env.*" \
+                        -x "uploads/*" \
+                        -x ".scannerwork/*" \
+                        -x ".trivy-cache/*" \
+                        -x "latest-app.zip" \
+                        -x "trivy-results.sarif"
+
+                    echo "=== Application Package Created ==="
+                    ls -lh latest-app.zip
+
+                    echo "=== Package Content ==="
+                    unzip -l latest-app.zip
                 '''
             }
         }
@@ -228,28 +237,10 @@ pipeline {
         // PUBLISH APPLICATION
         // ============================================================
         stage('Publish Application') {
-
             steps {
-
-                // ========================================================
-                // 0. BUAT latest-app.zip (source + dist/app.jar)
-                // ========================================================
-
-                sh 'rm -f latest-app.zip'
-
-                zip(
-                    zipFile: 'latest-app.zip',
-                    dir: '.',
-                    glob: '',
-                    exclude: '.git/**,.m2/**,target/**,node_modules/**,coverage/**,.trivy-cache/**,uploads/**,.env,.env.*,latest-app.zip,trivy-results.sarif'
-                )
-
-                sh 'ls -lh latest-app.zip'
-
                 // ========================================================
                 // 1. ARCHIVE ARTIFACT KE JENKINS
                 // ========================================================
-
                 archiveArtifacts(
                     artifacts: 'latest-app.zip',
                     fingerprint: true,
@@ -257,11 +248,9 @@ pipeline {
                 )
 
                 script {
-
                     // ====================================================
                     // 2. BUAT IDENTITAS APPLICATION
                     // ====================================================
-
                     def appName = env.JOB_NAME
                         .replaceAll('[^a-zA-Z0-9._-]', '-')
                         .replaceAll('-+', '-')
@@ -275,10 +264,8 @@ pipeline {
                     // ====================================================
                     // 3. COPY KE USER CONTENT
                     // ====================================================
-
                     sh """
                         set -e
-
                         echo "======================================"
                         echo "       PUBLISHING USER CONTENT"
                         echo "======================================"
@@ -292,7 +279,6 @@ pipeline {
                             "cicd-jenkins:/var/jenkins_home/userContent/applications/${appName}/${buildId}/latest-app.zip"
 
                         echo "=== Published File ==="
-
                         docker exec cicd-jenkins \
                             ls -lh \
                             "/var/jenkins_home/userContent/applications/${appName}/${buildId}/latest-app.zip"
@@ -301,7 +287,6 @@ pipeline {
                     // ====================================================
                     // 4. BUAT PUBLIC ARTIFACT URL
                     // ====================================================
-
                     def jenkinsBaseUrl = env.BUILD_URL
                         .substring(0, env.BUILD_URL.indexOf('/job/'))
                         .replace('localhost', 'host.docker.internal')
@@ -312,7 +297,6 @@ pipeline {
                     echo "======================================"
                     echo "       APPLICATION PUBLISHED"
                     echo "======================================"
-
                     echo "Artifact URL:"
                     echo "${env.ARTIFACT_URL}"
                 }
@@ -320,7 +304,7 @@ pipeline {
         }
 
         // ============================================================
-        // DEPLOY APPLICATION  (tidak diubah dari template modul)
+        // DEPLOY APPLICATION
         // ============================================================
         stage('Deploy Application') {
             agent {
@@ -330,28 +314,23 @@ pipeline {
                     args '--network cicd-network'
                 }
             }
-
             steps {
                 script {
-
                     echo "=========================================="
                     echo "       START APPLICATION DEPLOYMENT"
                     echo "=========================================="
-
                     echo "Artifact URL:"
                     echo "${env.ARTIFACT_URL}"
 
                     // ==================================================
                     // 1. REQUEST REDEPLOYMENT
                     // ==================================================
-
                     echo ""
                     echo "=== Request Redeployment ==="
 
                     def redeployResponse = sh(
                         script: '''
                             set -e
-
                             curl -sS --fail-with-body \
                                 -X POST "$URL_REDEPLOY" \
                                 -H "Content-Type: application/json" \
@@ -371,16 +350,14 @@ pipeline {
                     // ==================================================
                     // 2. POLLING DEPLOYMENT PROGRESS
                     // ==================================================
-
                     echo ""
                     echo "=== Waiting For Deployment ==="
 
-                    def maxAttempts = 120
+                    def maxAttempts = 60
                     def attempt = 0
                     def deploymentStatus = 'IN_PROGRESS'
 
                     while (deploymentStatus == 'IN_PROGRESS') {
-
                         attempt++
 
                         if (attempt > maxAttempts) {
@@ -399,7 +376,6 @@ pipeline {
                         def progressResponse = sh(
                             script: '''
                                 set -e
-
                                 curl -sS --fail-with-body \
                                     -X POST "$URL_PROGRESS" \
                                     -H "Content-Type: application/json" \
@@ -417,17 +393,12 @@ pipeline {
                         // ==================================================
                         // PARSE JSON
                         // ==================================================
-
                         def json = readJSON text: progressResponse
 
-                        deploymentStatus = json?.data?.status
-                            ?.toString()
-                            ?.toUpperCase()
+                        deploymentStatus = json?.data?.status?.toString()?.toUpperCase()
 
                         if (!deploymentStatus) {
-                            error(
-                                "Response progress tidak memiliki data.status"
-                            )
+                            error("Response progress tidak memiliki data.status")
                         }
 
                         echo "Deployment Status: ${deploymentStatus}"
@@ -435,31 +406,24 @@ pipeline {
                         // ==================================================
                         // SUCCESS
                         // ==================================================
-
                         if (deploymentStatus == 'SUCCESS') {
-
                             echo ""
                             echo "=========================================="
                             echo "       ✅ DEPLOYMENT SUCCESS"
                             echo "=========================================="
-
                             break
                         }
 
                         // ==================================================
                         // FAIL
                         // ==================================================
-
                         if (deploymentStatus == 'FAIL') {
-
                             echo ""
                             echo "=========================================="
                             echo "       ❌ DEPLOYMENT FAILED"
                             echo "=========================================="
 
-                            def deploymentLog =
-                                json?.data?.log
-                                    ?: 'Deployment failed tanpa log.'
+                            def deploymentLog = json?.data?.log ?: 'Deployment failed tanpa log.'
 
                             echo ""
                             echo "========== DEPLOYMENT LOG =========="
@@ -475,7 +439,6 @@ pipeline {
                         // ==================================================
                         // OTHER STATUS
                         // ==================================================
-
                         echo "Deployment masih berjalan..."
                     }
 
@@ -492,7 +455,6 @@ pipeline {
     // POST ACTIONS
     // ================================================================
     post {
-
         always {
             archiveArtifacts(
                 artifacts: 'trivy-results.sarif',
@@ -506,7 +468,7 @@ pipeline {
             echo "=========================================="
             echo "Result: ${currentBuild.currentResult}"
             echo "📦 Artifact: ${env.ARTIFACT_URL ?: '(not published)'}"
-            echo "🚀 Aplikasi berhasil dideploy."
+            echo "🚀 Website berhasil dideploy."
         }
 
         failure {
