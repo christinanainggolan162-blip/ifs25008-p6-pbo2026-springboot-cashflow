@@ -101,9 +101,6 @@ replay_pid*
 *.class
 .attach_pid*
 
-### CI/CD ###
-.m2/
-.trivy-cache/
+### SonarQube ###
 .scannerwork/
-trivy-results.sarif
-latest-app.zip
+.sonar/
