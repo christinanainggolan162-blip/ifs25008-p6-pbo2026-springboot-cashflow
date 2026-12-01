@@ -8,10 +8,9 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Main;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -23,14 +22,12 @@ import com.vaadin.flow.router.RouterLink;
 
 @Route("register")
 @PageTitle("Daftar | Cashflow")
-public class RegisterView extends VerticalLayout implements BeforeEnterObserver {
+public class RegisterView extends Main implements BeforeEnterObserver {
     private final IUserRepository users;
 
     public RegisterView(AuthUseCase auth, IUserRepository users) {
         this.users = users;
-        setSizeFull();
-        setAlignItems(FlexComponent.Alignment.CENTER);
-        setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
+        // <main> = landmark utama (aksesibilitas); tata letak tengah diatur lewat CSS .login-wrapper
         addClassName("login-wrapper");
 
         TextField fullName = new TextField("Nama lengkap");
@@ -70,7 +67,7 @@ public class RegisterView extends VerticalLayout implements BeforeEnterObserver 
         });
 
         Div links = new Div(new Span("Sudah punya akun? "), new RouterLink("Masuk", LoginView.class));
-        PageCard card = new PageCard(null, new H2("Buat Akun"), fullName, username, password, confirm,
+        PageCard card = new PageCard(null, new H1("Buat Akun"), fullName, username, password, confirm,
                 progress, submit, links);
         card.addClassName("auth-card");
         add(card);

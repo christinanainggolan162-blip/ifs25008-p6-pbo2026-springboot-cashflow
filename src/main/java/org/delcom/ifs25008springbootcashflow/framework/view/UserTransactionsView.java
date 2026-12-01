@@ -9,7 +9,7 @@ import org.delcom.ifs25008springbootcashflow.usecase.FinanceUseCase;
 import org.delcom.ifs25008springbootcashflow.usecase.UserUseCase;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -27,7 +27,7 @@ public class UserTransactionsView extends VerticalLayout implements BeforeEnterO
     private final IUserRepository users;
     private final SummaryCards summary;
     private final TransactionGrid grid;
-    private final H3 title = new H3("Transaksi Pengguna");
+    private final H2 title = new H2("Transaksi Pengguna");
 
     public UserTransactionsView(FinanceUseCase finance, UserUseCase userUseCase,
                                 FinancePresenter presenter, IUserRepository users) {

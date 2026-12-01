@@ -10,10 +10,9 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Main;
 import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -25,14 +24,12 @@ import com.vaadin.flow.router.RouterLink;
 
 @Route("login")
 @PageTitle("Masuk | Cashflow")
-public class LoginView extends VerticalLayout implements BeforeEnterObserver {
+public class LoginView extends Main implements BeforeEnterObserver {
     private final IUserRepository users;
 
     public LoginView(AuthUseCase auth, IUserRepository users) {
         this.users = users;
-        setSizeFull();
-        setAlignItems(FlexComponent.Alignment.CENTER);
-        setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
+        // <main> = landmark utama (aksesibilitas); tata letak tengah diatur lewat CSS .login-wrapper
         addClassName("login-wrapper");
 
         TextField username = new TextField("Username");
@@ -67,7 +64,7 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
             }
         });
 
-        H2 title = new H2("Cashflow");
+        H1 title = new H1("Cashflow");
         Paragraph subtitle = new Paragraph("Masuk untuk mengelola catatan keuangan Anda");
         subtitle.addClassName("muted");
         Div links = new Div(new com.vaadin.flow.component.html.Span("Belum punya akun? "),

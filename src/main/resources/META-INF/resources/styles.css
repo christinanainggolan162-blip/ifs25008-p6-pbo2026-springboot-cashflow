@@ -4,9 +4,16 @@
   --cf-income: #16A34A;
   --cf-expense: #DC2626;
   --cf-footer-bg: #F3F4F6;
+  /* Warna teks beraksesibilitas (rasio kontras >= 4.5:1 di latar putih) */
+  --cf-link: #1D4ED8;
+  --lumo-primary-color: #1D4ED8;
+  --lumo-primary-text-color: #1D4ED8;
+  --lumo-secondary-text-color: #374151;
+  --lumo-tertiary-text-color: #4B5563;
 }
 
 html, body { background: var(--lumo-base-color); }
+a, router-link { color: var(--cf-link); text-decoration: underline; text-underline-offset: 2px; }
 .muted { color: var(--lumo-secondary-text-color); margin: 0; font-size: var(--lumo-font-size-s); }
 
 /* ---- Hover pointer: tombol, menu, tab, drawer toggle, upload, link, header grid ---- */
@@ -49,15 +56,21 @@ vaadin-upload [slot="add-button"][disabled] {
 @keyframes cf-glow { from { opacity: .65; } to { opacity: 1; } }
 
 /* ---- Layout aplikasi ---- */
-.app-brand { font-size: var(--lumo-font-size-l); margin: 0; padding: var(--lumo-space-m); color: var(--cf-primary); }
+.app-brand { display: block; font-size: var(--lumo-font-size-l); font-weight: 700; margin: 0; padding: var(--lumo-space-m); color: var(--cf-link); }
+.app-navbar { display: flex; align-items: center; gap: var(--lumo-space-s); width: 100%; box-sizing: border-box; padding-right: var(--lumo-space-m); }
+.app-view-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--lumo-font-size-l); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-username { font-weight: 500; }
 .app-spacer { flex: 1; }
 
 /* ---- Login / register ---- */
-.login-wrapper { background: linear-gradient(135deg, #EFF6FF, #DBEAFE); }
+.login-wrapper {
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 100%; min-height: 100vh; padding: var(--lumo-space-m);
+  background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+}
 .auth-card { width: min(420px, 92vw); display: flex; flex-direction: column; gap: var(--lumo-space-s); }
 .form-card { width: min(560px, 100%); display: flex; flex-direction: column; gap: var(--lumo-space-s); }
-.auth-card h2 { margin: 0; color: var(--cf-primary); }
+.auth-card h1 { margin: 0; font-size: var(--lumo-font-size-xxl); line-height: 1.2; color: var(--cf-link); }
 
 /* ---- Kartu ---- */
 .page-card {
@@ -65,7 +78,7 @@ vaadin-upload [slot="add-button"][disabled] {
   border-radius: var(--lumo-border-radius-l); box-shadow: var(--lumo-box-shadow-xs);
   padding: var(--lumo-space-l); box-sizing: border-box;
 }
-.page-card-title { margin: 0 0 var(--lumo-space-s) 0; }
+.page-card-title { margin: 0 0 var(--lumo-space-s) 0; font-size: var(--lumo-font-size-xl); }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--lumo-space-m); width: 100%; }
 .summary-card {
   display: flex; flex-direction: column; gap: 4px; padding: var(--lumo-space-m);
@@ -74,8 +87,8 @@ vaadin-upload [slot="add-button"][disabled] {
 }
 .summary-label { color: var(--lumo-secondary-text-color); font-size: var(--lumo-font-size-s); }
 .summary-value { font-size: var(--lumo-font-size-xl); font-weight: 700; }
-.amount-income { color: var(--cf-income); font-weight: 600; }
-.amount-expense { color: var(--cf-expense); font-weight: 600; }
+.amount-income { color: #15803D; font-weight: 600; }
+.amount-expense { color: #B91C1C; font-weight: 600; }
 .cf-grid { flex: 1 1 auto; }
 .cf-thumb { border-radius: 4px; max-width: 64px; object-fit: cover; }
 
